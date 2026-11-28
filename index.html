@@ -73,6 +73,8 @@ textarea{min-height:90px}
 .reader-off{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px}
 .flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 6px transparent;transition:box-shadow .25s}
 .flash.ok{box-shadow:inset 0 0 0 8px #2fb36b}.flash.dup{box-shadow:inset 0 0 0 8px #e0a548}
+.torch{position:absolute;right:10px;bottom:10px;z-index:3}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .last{display:grid;grid-template-columns:70px 1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:0 0 14px;align-items:center}
 .last img,.last .cv{width:70px;height:100px}
 .last .ti{font-family:Literata,serif;font-weight:700;font-size:19px;line-height:1.2}
@@ -138,13 +140,32 @@ textarea{min-height:90px}
       <label class="f">Mueble<input id="lm" list="dl-m" placeholder="Ej.: Living"></label>
       <label class="f">Estante<input id="le" placeholder="Ej.: 3"></label>
     </div>
-    <div class="reader-wrap">
-      <div id="reader"></div>
-      <div class="reader-off" id="reader-off">
-        <div>Apuntá al código de barras de la contratapa.<br>Cada libro se guarda solo; no hace falta tocar nada.</div>
-        <button class="btn pri" id="start">Encender cámara</button>
+    <div class="seg" role="group" aria-label="Forma de carga" style="margin-top:12px">
+      <button data-mode="codigo" aria-pressed="true">Código de barras</button>
+      <button data-mode="foto" aria-pressed="false">Foto de tapa (sin ISBN)</button>
+    </div>
+    <div id="p-codigo">
+      <div class="reader-wrap">
+        <div id="reader"></div>
+        <div class="reader-off" id="reader-off">
+          <div>Apuntá al código de barras de la contratapa, a unos 15 cm y con el código horizontal.<br>Cada libro se guarda solo; no hace falta tocar nada.</div>
+          <button class="btn pri" id="start">Encender cámara</button>
+        </div>
+        <div class="flash" id="flash"></div>
+        <button class="btn mini torch" id="torch" hidden>Linterna</button>
       </div>
-      <div class="flash" id="flash"></div>
+    </div>
+    <div id="p-foto" hidden>
+      <div class="card" style="margin-top:12px">
+        <h2>Libros sin código de barras</h2>
+        <p class="note">Sacale una foto a la tapa (o a la página de créditos) y la IA lee título, autor, editorial y año.</p>
+        <div class="row">
+          <label class="btn pri" for="foto-cam" style="display:inline-flex;align-items:center">Sacar foto de la tapa</label>
+          <label class="btn" for="foto-gal" style="display:inline-flex;align-items:center">Elegir de la galería</label>
+        </div>
+        <input type="file" id="foto-cam" accept="image/*" capture="environment" class="vh">
+        <input type="file" id="foto-gal" accept="image/*" class="vh">
+      </div>
     </div>
     <div id="last"></div>
     <form class="manual" id="manual">
@@ -204,6 +225,11 @@ textarea{min-height:90px}
       <label class="f full">Notas<textarea name="notas"></textarea></label>
       <label class="chk"><input type="checkbox" name="leido"> Leído</label>
       <label class="chk ed"><input type="checkbox" name="revisar"> Falta completar</label>
+    </div>
+    <div class="ed" id="md-foto" hidden>
+      <label class="btn" for="md-foto-in" style="display:inline-flex;align-items:center">Completar con foto de la tapa</label>
+      <input type="file" id="md-foto-in" accept="image/*" capture="environment" class="vh">
+      <span class="note" id="md-foto-st"></span>
     </div>
     <div class="loanbox" id="loan"></div>
     <div class="foot">
@@ -382,6 +408,7 @@ function openBook(id){
   form.elements.leido.checked = !!d.leido; form.elements.leido.disabled = !editor;
   form.elements.revisar.checked = !!d.revisar;
   $('#del').hidden = !editor || !id; delete $('#del').dataset.armed; $('#del').textContent = 'Eliminar';
+  $('#md-foto').hidden = !editor; $('#md-foto-st').textContent = '';
   renderLoan(); $('#ov').hidden = false;
 }
 function renderLoan(){
@@ -461,15 +488,71 @@ async function startCam(){
   if (!window.Html5Qrcode){ toast('No se pudo cargar el lector de códigos. Revisá la conexión.'); return; }
   try {
     scanner = scanner || new Html5Qrcode('reader', {verbose: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A], experimentalFeatures: {useBarCodeDetectorIfSupported: true}});
-    await scanner.start({facingMode: 'environment'}, {fps: 12, qrbox: (w, h) => ({width: Math.floor(Math.min(w * .9, 380)), height: Math.floor(Math.min(h * .45, 170))}), aspectRatio: 1.333}, onCode, () => {});
+    const cfg = {fps: 15, qrbox: (w, h) => ({width: Math.floor(w * .94), height: Math.floor(Math.max(h * .42, 120))}), disableFlip: true,
+      videoConstraints: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}, advanced: [{focusMode: 'continuous'}]}};
+    try { await scanner.start({facingMode: 'environment'}, cfg, onCode, () => {}); }
+    catch { delete cfg.videoConstraints; await scanner.start({facingMode: 'environment'}, cfg, onCode, () => {}); }
     camOn = true; $('#reader-off').hidden = true;
+    try { const caps = scanner.getRunningTrackCapabilities(); $('#torch').hidden = !caps.torch; } catch { $('#torch').hidden = true; }
   } catch (e) {
     $('#reader-off').hidden = false;
     toast('No se pudo abrir la cámara. Fijate que el navegador tenga permiso.');
   }
 }
-async function stopCam(){ if (scanner && camOn){ try { await scanner.stop(); } catch {} camOn = false; $('#reader-off').hidden = false; } }
+async function stopCam(){ if (scanner && camOn){ try { await scanner.stop(); } catch {} camOn = false; torchOn = false; $('#torch').hidden = true; $('#reader-off').hidden = false; } }
 $('#start').addEventListener('click', () => { beep(true); startCam(); });
+let torchOn = false;
+$('#torch').addEventListener('click', async () => {
+  try { await scanner.applyVideoConstraints({advanced: [{torch: !torchOn}]}); torchOn = !torchOn; } catch { toast('Este celular no permite usar la linterna desde la página.'); }
+});
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const foto = b.dataset.mode === 'foto';
+  $('#p-codigo').hidden = foto; $('#p-foto').hidden = !foto; $('#manual').hidden = foto;
+  if (foto) stopCam();
+}));
+
+/* ---------- foto de tapa (IA vía Apps Script) ---------- */
+async function toJpegB64(file){
+  const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'}).catch(() => createImageBitmap(file));
+  const s = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .82).split(',')[1];
+}
+async function readCover(file){
+  const imagen = await toJpegB64(file);
+  const r = await apiPost({accion: 'foto', imagen});
+  if (!r.ok){
+    const msg = {clave: 'La clave no es correcta (Ajustes).', sin_api_key: 'Falta configurar la clave de la IA en el Apps Script.', sin_datos: 'No pude leer ningún libro en la foto. Probá con otra más nítida.'}[r.error] || ('No se pudo leer la foto: ' + r.error);
+    throw new Error(msg);
+  }
+  const d = r.libro || {}; const s = v => String(v ?? '').trim().slice(0, 300);
+  return {titulo: s(d.titulo), autor: s(d.autor), editorial: s(d.editorial), anio: s(d.anio), isbn: cleanIsbn(s(d.isbn)), seguro: d.confianza === 'alta'};
+}
+async function addByPhoto(file){
+  showLast({isbn: '', titulo: 'Leyendo la foto…', autor: ''}, 'buscando');
+  try {
+    const d = await readCover(file);
+    if (!d.titulo){ throw new Error('No pude leer el título en la foto. Probá con otra más nítida.'); }
+    const dup = books.find(b => (d.isbn && b.isbn === d.isbn) || (norm(b.titulo) === norm(d.titulo) && lastName(b.autor) === lastName(d.autor)));
+    if (dup){ beep(false); showLast(dup, 'ya estaba'); return; }
+    const b = {id: newId(), isbn: d.isbn, titulo: d.titulo, autor: d.autor, editorial: d.editorial, anio: d.anio, paginas: '', tapa: '',
+      mueble: loc.mueble, estante: loc.estante, etiquetas: '', leido: false, prestado_a: '', prestado_desde: '', notas: '', revisar: !d.autor || !d.seguro, creado: String(Date.now())};
+    saveBook(b); beep(true); session.unshift(b.id); showLast(b, b.revisar ? 'revisar' : 'nuevo'); renderSess();
+  } catch (e) { beep(false); $('#last').innerHTML = `<div class="last"><span class="cv ph">!</span><div>${esc(e.message || 'No se pudo leer la foto.')}</div></div>`; }
+}
+['foto-cam', 'foto-gal'].forEach(id => $('#' + id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) addByPhoto(f); }));
+$('#md-foto-in').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const st = $('#md-foto-st'); st.textContent = 'Leyendo la foto…';
+  try {
+    const d = await readCover(f);
+    for (const k of ['titulo', 'autor', 'editorial', 'anio', 'isbn']) if (d[k] && !form.elements[k].value.trim()) form.elements[k].value = d[k];
+    form.elements.revisar.checked = !d.seguro;
+    st.textContent = 'Listo: revisá los datos y tocá Guardar.';
+  } catch (err) { st.textContent = err.message; }
+});
 
 function onCode(text){
   const isbn = cleanIsbn(text);
@@ -498,7 +581,7 @@ async function addIsbn(isbn){
   session.unshift(b.id); showLast(b, b.revisar ? 'sin datos' : 'nuevo'); renderSess();
 }
 function showLast(b, st){
-  const label = {buscando: 'Buscando datos…', 'ya estaba': 'Este libro ya estaba en la biblioteca', 'sin datos': 'Guardado, pero no encontré todos los datos: completalo después', nuevo: 'Guardado'}[st];
+  const label = {buscando: 'Buscando datos…', 'ya estaba': 'Este libro ya estaba en la biblioteca', 'sin datos': 'Guardado, pero no encontré todos los datos: completalo después', revisar: 'Guardado; revisá que los datos estén bien', nuevo: 'Guardado'}[st];
   const where = [b.mueble, b.estante && 'estante ' + b.estante].filter(Boolean).join(' · ');
   $('#last').innerHTML = `<div class="last">${cover(b, 'cv')}<div><div class="note">${esc(label)}</div>
     <div class="ti">${esc(b.titulo || 'ISBN ' + b.isbn)}</div><div>${esc(b.autor || '')}</div>${st === 'ya estaba' && where ? `<div class="note">Está en: ${esc(where)}</div>` : ''}
