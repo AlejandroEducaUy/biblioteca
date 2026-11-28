@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Biblioteca de casa</title>
+<meta name="theme-color" content="#7b1e2c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Biblioteca">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fdfcfa,#141518);--card:light-dark(#ffffff,#1d1f23);--ink:light-dark(#1d1b1a,#ece9e4);--mute:light-dark(#6a6560,#a29d96);
+--line:light-dark(#e6e1da,#2e3136);--cloth:light-dark(#7b1e2c,#5e1722);--cloth-ink:#fff6f2;--acc:light-dark(#1f7a80,#4fb3b9);
+--warn:light-dark(#9a5b00,#e0a548);--warn-bg:light-dark(#fff3dc,#3a2c12);--loan-bg:light-dark(#e3f2f2,#16353a);--ok-bg:light-dark(#e6f4ea,#173a22)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Literata,Georgia,serif;line-height:1.08;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.top{background:var(--cloth);color:var(--cloth-ink);padding:calc(16px + env(safe-area-inset-top)) max(5vw,16px) 0}
+.top h1{font-size:clamp(28px,6vw,42px)}
+.stats{display:flex;flex-wrap:wrap;gap:4px 18px;margin:6px 0 12px;opacity:.9;font-size:15px}
+.stats b{font-size:17px}
+.tabs{display:flex;gap:2px;overflow-x:auto}
+.tabs a{color:var(--cloth-ink);text-decoration:none;padding:10px 16px;border-radius:10px 10px 0 0;font-weight:700;min-height:44px;display:flex;align-items:center;white-space:nowrap}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+main{max-width:980px;margin:0 auto;padding:16px max(4vw,14px) calc(60px + env(safe-area-inset-bottom))}
+.sync{font-size:14px;color:var(--mute);margin:0 0 10px}.sync:empty{display:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute);flex:1 1 140px}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);width:100%}
+textarea{min-height:90px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.danger{color:#b3261e}
+.btn:disabled{opacity:.5;cursor:default}
+.mini{min-height:36px;padding:4px 10px;font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;background:var(--card)}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;min-height:40px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--cloth);color:var(--cloth-ink)}
+.chip{display:inline-block;font-size:13px;padding:2px 9px;border-radius:99px;background:var(--line);white-space:nowrap}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.chip.loan{background:var(--loan-bg);color:var(--acc)}
+.note{font-size:14px;color:var(--mute)}
+/* buscar */
+.search{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0 12px}
+.search input[type=search]{font-size:18px;min-height:52px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.filters select{width:auto;flex:0 1 220px}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{border-bottom:1px solid var(--line)}
+.list button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:44px 1fr auto;gap:2px 12px;width:100%;padding:10px 4px;cursor:pointer;align-items:center}
+.list button:focus-visible{outline:3px solid var(--acc)}
+.cv{grid-row:1/3;width:44px;height:62px;border-radius:4px;background:var(--line);object-fit:cover;display:block}
+.cv.ph{display:flex;align-items:center;justify-content:center;background:var(--cloth);color:var(--cloth-ink);font-family:Literata,serif;font-weight:700}
+.list .ti{font-family:Literata,Georgia,serif;font-weight:700;font-size:16.5px;line-height:1.25}
+.list .au{color:var(--mute);font-size:14.5px;grid-column:2}
+.list .side{grid-row:1/3;grid-column:3;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.empty{color:var(--mute);padding:30px 0;text-align:center}
+.more{display:block;margin:16px auto}
+/* escanear */
+.reader-wrap{position:relative;border-radius:18px;overflow:hidden;background:#000;min-height:240px;margin:12px 0}
+#reader{width:100%}
+#reader video{width:100%!important;display:block}
+.reader-off{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px}
+.flash{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 6px transparent;transition:box-shadow .25s}
+.flash.ok{box-shadow:inset 0 0 0 8px #2fb36b}.flash.dup{box-shadow:inset 0 0 0 8px #e0a548}
+.last{display:grid;grid-template-columns:70px 1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:0 0 14px;align-items:center}
+.last img,.last .cv{width:70px;height:100px}
+.last .ti{font-family:Literata,serif;font-weight:700;font-size:19px;line-height:1.2}
+.last .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.manual{display:flex;gap:8px;margin:0 0 14px}
+.manual input{flex:1}
+.sess{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sess li{display:flex;gap:10px;align-items:center;font-size:15px;padding:6px 0;border-bottom:1px solid var(--line)}
+.sess li span{flex:1}
+/* ficha */
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:10;overflow:auto}
+.ov[hidden]{display:none}
+.md{background:var(--bg);border-radius:18px;width:min(620px,100%);padding:20px;display:grid;gap:12px}
+.md h2{font-size:23px}
+.md .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.md .full{grid-column:1/-1}
+.md .hd{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.md .hd img{width:64px;height:92px;object-fit:cover;border-radius:5px}
+.loanbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px}
+.chk input{width:22px;min-height:22px;height:22px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 16px;display:grid;gap:10px}
+.card h2{font-size:20px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:20;max-width:90vw;font-weight:600}
+.toast[hidden]{display:none}
+@media(max-width:600px){.md .grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Biblioteca de casa</h1>
+  <div class="stats" id="stats"><span>Cargando…</span></div>
+  <nav class="tabs">
+    <a href="#buscar" id="tab-buscar">Buscar</a>
+    <a href="#escanear" id="tab-escanear" class="ed" hidden>Escanear</a>
+    <a href="#ajustes" id="tab-ajustes">Ajustes</a>
+  </nav>
+</header>
+<main>
+  <p class="sync" id="sync"></p>
+
+  <section id="v-buscar">
+    <div class="search">
+      <input type="search" id="q" placeholder="Buscar por título, autor, editorial o ISBN" aria-label="Buscar libros" autocomplete="off">
+      <div class="filters">
+        <div class="seg" role="group" aria-label="Filtro">
+          <button data-f="todos" aria-pressed="true">Todos</button>
+          <button data-f="prestados" aria-pressed="false">Prestados</button>
+          <button data-f="revisar" aria-pressed="false" class="ed" hidden>A completar</button>
+        </div>
+        <select id="fm" aria-label="Mueble"><option value="">Todos los muebles</option></select>
+        <button class="btn mini" id="refresh">Actualizar</button>
+      </div>
+    </div>
+    <ul class="list" id="list"></ul>
+    <button class="btn more" id="more" hidden>Ver más</button>
+    <p class="ed" hidden><button class="btn" id="add">Agregar un libro a mano</button></p>
+  </section>
+
+  <section id="v-escanear" hidden>
+    <div class="row">
+      <label class="f">Mueble<input id="lm" list="dl-m" placeholder="Ej.: Living"></label>
+      <label class="f">Estante<input id="le" placeholder="Ej.: 3"></label>
+    </div>
+    <div class="reader-wrap">
+      <div id="reader"></div>
+      <div class="reader-off" id="reader-off">
+        <div>Apuntá al código de barras de la contratapa.<br>Cada libro se guarda solo; no hace falta tocar nada.</div>
+        <button class="btn pri" id="start">Encender cámara</button>
+      </div>
+      <div class="flash" id="flash"></div>
+    </div>
+    <div id="last"></div>
+    <form class="manual" id="manual">
+      <input id="isbn-in" inputmode="numeric" placeholder="O escribí el ISBN (o usá un lector Bluetooth)" aria-label="ISBN" autocomplete="off">
+      <button class="btn" type="submit">Agregar</button>
+    </form>
+    <p class="note" id="sess-h"></p>
+    <ul class="sess" id="sess"></ul>
+  </section>
+
+  <section id="v-ajustes" hidden>
+    <div class="card" id="c-api">
+      <h2>Conexión con la planilla</h2>
+      <label class="f">URL de la aplicación web de Apps Script (termina en /exec)<input id="api-in" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <div><button class="btn pri" id="api-save">Guardar y conectar</button></div>
+      <p class="note" id="api-note"></p>
+    </div>
+    <div class="card">
+      <h2>Modo edición</h2>
+      <p class="note">Sin la clave, la app solo deja buscar libros y ver dónde están.</p>
+      <label class="f">Clave<input id="key-in" type="password" autocomplete="current-password"></label>
+      <div class="row"><button class="btn pri" id="key-save">Activar</button><button class="btn" id="key-off">Salir del modo edición</button></div>
+      <p class="note" id="key-note"></p>
+    </div>
+    <div class="card ed" hidden>
+      <h2>Link para la familia</h2>
+      <p class="note">Abre la biblioteca solo para buscar, sin poder modificar nada.</p>
+      <div><button class="btn" id="fam">Copiar link</button></div>
+      <p class="note" id="fam-note" style="overflow-wrap:anywhere"></p>
+    </div>
+    <div class="card ed" hidden>
+      <h2>Importar desde la app anterior</h2>
+      <p class="note">En la «Biblioteca de casa» de Claude, tocá «Copiar como planilla» y pegá todo acá abajo, con la primera fila de títulos incluida.</p>
+      <textarea id="imp" placeholder="titulo	autor	editorial	…"></textarea>
+      <div><button class="btn pri" id="imp-go">Importar</button></div>
+      <p class="note" id="imp-note"></p>
+    </div>
+  </section>
+</main>
+
+<datalist id="dl-m"></datalist>
+<div class="toast" id="toast" hidden></div>
+
+<div class="ov" id="ov" hidden>
+  <form class="md" id="md">
+    <div class="hd"><img id="md-img" alt="" hidden><h2 id="md-h">Libro</h2></div>
+    <div class="grid">
+      <label class="f full">Título<input name="titulo" required></label>
+      <label class="f full">Autor<input name="autor"></label>
+      <label class="f">Editorial<input name="editorial"></label>
+      <label class="f">Año<input name="anio" inputmode="numeric"></label>
+      <label class="f">ISBN<input name="isbn" inputmode="numeric"></label>
+      <label class="f">Páginas<input name="paginas" inputmode="numeric"></label>
+      <label class="f">Mueble<input name="mueble" list="dl-m"></label>
+      <label class="f">Estante<input name="estante"></label>
+      <label class="f full">Etiquetas<input name="etiquetas" placeholder="poesía, para clase…"></label>
+      <label class="f full">Notas<textarea name="notas"></textarea></label>
+      <label class="chk"><input type="checkbox" name="leido"> Leído</label>
+      <label class="chk ed"><input type="checkbox" name="revisar"> Falta completar</label>
+    </div>
+    <div class="loanbox" id="loan"></div>
+    <div class="foot">
+      <button type="button" class="btn danger ed" id="del">Eliminar</button>
+      <span style="display:flex;gap:10px;margin-left:auto">
+        <button type="button" class="btn" id="cancel">Cerrar</button>
+        <button type="submit" class="btn pri ed" id="save">Guardar</button>
+      </span>
+    </div>
+  </form>
+</div>
+
+<script>
+{
+/* ======== CONFIGURACIÓN: pegá acá la URL de tu Apps Script (entre las comillas) ======== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzhM3gTLg6eRU1b-MdMJJr_jm-q_IsmjzSduA_KpcQnMHovsH5djg2DbMpAX_mRfkgltg/exec';
+/* ======================================================================================= */
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const FIELDS = ['titulo','autor','editorial','anio','isbn','paginas','etiquetas','mueble','estante','notas'];
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const safeImg = u => /^https:\/\//.test(u || '') ? u : '';
+
+// URL de la API: ?api=… > guardada > constante
+const qp = new URLSearchParams(location.search).get('api');
+if (qp) LS.set('bib-api', qp);
+let API = qp || LS.get('bib-api', '') || API_URL;
+let KEY = LS.get('bib-key', '');
+let editor = false;
+let books = LS.get('bib-cache', []);
+const pend = LS.get('bib-pend', []);
+let filt = 'todos', q = '', fm = '', shown = 150, editing = null, lastLoad = 0;
+const loc = LS.get('bib-loc', {mueble:'', estante:''});
+
+function toast(t){ const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2600); }
+const setSync = t => { $('#sync').textContent = t; };
+
+/* ---------- API ---------- */
+async function apiGet(params = ''){
+  const r = await fetch(API + (params ? '?' + params : ''), {redirect: 'follow'});
+  return r.json();
+}
+async function apiPost(body){
+  const r = await fetch(API, {method: 'POST', redirect: 'follow', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({clave: KEY}, body))});
+  return r.json();
+}
+const fromSheet = o => {
+  const b = {}; for (const k in o) b[k] = String(o[k] ?? '');
+  b.leido = b.leido === 'sí' || b.leido === 'true' || b.leido === 'TRUE';
+  b.revisar = b.revisar === 'sí' || b.revisar === 'true' || b.revisar === 'TRUE';
+  return b;
+};
+function applyPending(list){
+  for (const op of pend){
+    if (op.accion === 'guardar'){ const i = list.findIndex(b => b.id === op.libro.id); if (i >= 0) list[i] = op.libro; else list.push(op.libro); }
+    if (op.accion === 'lote') for (const l of op.libros){ if (!list.some(b => b.id === l.id)) list.push(l); }
+    if (op.accion === 'borrar') list = list.filter(b => b.id !== op.id);
+  }
+  return list;
+}
+async function load(){
+  if (!API){ setSync('Falta conectar la planilla: andá a Ajustes.'); render(); return; }
+  setSync(books.length ? 'Actualizando…' : 'Cargando la biblioteca…');
+  try {
+    const j = await apiGet();
+    if (!j.ok) throw new Error(j.error);
+    books = applyPending(j.libros.map(fromSheet));
+    LS.set('bib-cache', books); lastLoad = Date.now();
+    setSync(pend.length ? `Guardando ${pend.length} cambio(s)…` : '');
+  } catch (e) {
+    setSync('No se pudo conectar con la planilla' + (books.length ? '; mostrando la última copia guardada.' : '. Revisá la URL en Ajustes.'));
+  }
+  render();
+}
+let busy = false;
+function enqueue(op){ pend.push(op); LS.set('bib-pend', pend); pumpW(); }
+async function pumpW(){
+  if (busy) return; busy = true;
+  while (pend.length){
+    setSync(`Guardando ${pend.length} cambio(s)…`);
+    let r;
+    try { r = await apiPost(pend[0]); }
+    catch { setSync(`Sin conexión: ${pend.length} cambio(s) esperando. Reintento en 15 s.`); busy = false; setTimeout(pumpW, 15000); return; }
+    if (!r.ok){
+      if (r.error === 'clave'){ setSync('La clave no es correcta: los cambios quedaron esperando. Revisala en Ajustes.'); busy = false; return; }
+      setSync('La planilla rechazó un cambio (' + r.error + ').'); pend.shift(); LS.set('bib-pend', pend); continue;
+    }
+    pend.shift(); LS.set('bib-pend', pend);
+  }
+  busy = false; setSync('');
+}
+function saveBook(b){
+  const i = books.findIndex(x => x.id === b.id); if (i >= 0) books[i] = b; else books.push(b);
+  LS.set('bib-cache', books); enqueue({accion: 'guardar', libro: b}); render();
+}
+function deleteBook(id){
+  books = books.filter(b => b.id !== id); LS.set('bib-cache', books); enqueue({accion: 'borrar', id}); render();
+}
+
+/* ---------- vistas ---------- */
+function route(){
+  let v = (location.hash || '#buscar').slice(1);
+  if (!['buscar','escanear','ajustes'].includes(v) || (v === 'escanear' && !editor)) v = 'buscar';
+  for (const n of ['buscar','escanear','ajustes']){
+    $('#v-' + n).hidden = v !== n;
+    const t = $('#tab-' + n); if (v === n) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  }
+  if (v !== 'escanear') stopCam();
+}
+addEventListener('hashchange', route);
+function applyRole(){
+  document.querySelectorAll('.ed').forEach(e => e.hidden = !editor);
+  $('#key-note').textContent = editor ? 'Modo edición activo en este dispositivo.' : '';
+  route(); render();
+}
+
+/* ---------- lista ---------- */
+const lastName = a => { const f = String(a || '').split(';')[0].trim().split(/\s+/); return norm(f[f.length - 1] || ''); };
+const isLent = b => !!(b.prestado_a && b.prestado_a.trim());
+function renderStats(){
+  const pr = books.filter(isLent).length, rv = books.filter(b => b.revisar).length;
+  $('#stats').innerHTML = `<span><b>${books.length}</b> libros</span><span><b>${pr}</b> prestados</span>` + (editor ? `<span><b>${rv}</b> a completar</span>` : '');
+  const ms = [...new Set(books.map(b => (b.mueble || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  $('#dl-m').innerHTML = ms.map(m => `<option value="${esc(m)}">`).join('');
+  $('#fm').innerHTML = '<option value="">Todos los muebles</option>' + ms.map(m => `<option value="${esc(m)}"${m === fm ? ' selected' : ''}>${esc(m)}</option>`).join('');
+}
+function matches(b){
+  if (filt === 'prestados' && !isLent(b)) return false;
+  if (filt === 'revisar' && !b.revisar) return false;
+  if (fm && (b.mueble || '').trim() !== fm) return false;
+  if (!q) return true;
+  const hay = norm([b.titulo, b.autor, b.editorial, b.isbn, b.etiquetas, b.notas].join(' '));
+  return norm(q).split(' ').every(w => hay.includes(w));
+}
+const cover = (b, cls = 'cv') => safeImg(b.tapa) ? `<img class="${cls}" src="${esc(b.tapa)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="${cls} ph">${esc((b.titulo || '?').trim().charAt(0).toUpperCase())}</span>`;
+function renderList(){
+  const rows = books.filter(matches).sort((a, b) => lastName(a.autor).localeCompare(lastName(b.autor), 'es') || norm(a.titulo).localeCompare(norm(b.titulo), 'es'));
+  if (!rows.length){
+    $('#list').innerHTML = `<li class="empty">${books.length ? 'Ningún libro coincide con la búsqueda.' : editor ? 'Todavía no hay libros. Empezá desde «Escanear».' : 'Todavía no hay libros cargados.'}</li>`;
+    $('#more').hidden = true; return;
+  }
+  $('#list').innerHTML = rows.slice(0, shown).map(b => {
+    const where = [b.mueble, b.estante && 'estante ' + b.estante].filter(Boolean).join(' · ');
+    const sub = [b.editorial, b.anio].filter(Boolean).join(', ');
+    return `<li><button data-id="${esc(b.id)}">${cover(b)}<span class="ti">${esc(b.titulo || 'ISBN ' + b.isbn)}</span>
+      <span class="side"><span class="chip">${esc(where || 'sin ubicación')}</span>${isLent(b) ? `<span class="chip loan">Prestado a ${esc(b.prestado_a)}</span>` : ''}${editor && b.revisar ? '<span class="chip warn">completar</span>' : ''}</span>
+      <span class="au">${esc(b.autor || 'Autor desconocido')}${sub ? ' — ' + esc(sub) : ''}</span></button></li>`;
+  }).join('');
+  $('#more').hidden = rows.length <= shown;
+  $('#more').textContent = `Ver más (${rows.length - shown} restantes)`;
+}
+function render(){ renderStats(); renderList(); }
+$('#q').addEventListener('input', e => { q = e.target.value; shown = 150; renderList(); });
+$('#fm').addEventListener('change', e => { fm = e.target.value; shown = 150; renderList(); });
+document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
+  filt = b.dataset.f; document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); shown = 150; renderList();
+}));
+$('#more').addEventListener('click', () => { shown += 300; renderList(); });
+$('#list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) openBook(b.dataset.id); });
+$('#refresh').addEventListener('click', load);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastLoad > 60000) load(); });
+
+/* ---------- ficha ---------- */
+const form = $('#md');
+function openBook(id){
+  const b = id ? books.find(x => x.id === id) : null;
+  if (id && !b) return;
+  const d = b || {mueble: loc.mueble, estante: loc.estante};
+  editing = {id: id || null, prestado_a: d.prestado_a || '', prestado_desde: d.prestado_desde || ''};
+  $('#md-h').textContent = id ? (d.titulo || 'ISBN ' + d.isbn) : 'Agregar libro';
+  const img = $('#md-img'); img.hidden = !safeImg(d.tapa); if (safeImg(d.tapa)) img.src = d.tapa;
+  FIELDS.forEach(f => { form.elements[f].value = d[f] || ''; form.elements[f].readOnly = !editor; });
+  form.elements.leido.checked = !!d.leido; form.elements.leido.disabled = !editor;
+  form.elements.revisar.checked = !!d.revisar;
+  $('#del').hidden = !editor || !id; delete $('#del').dataset.armed; $('#del').textContent = 'Eliminar';
+  renderLoan(); $('#ov').hidden = false;
+}
+function renderLoan(){
+  const box = $('#loan');
+  if (editing.prestado_a){
+    box.innerHTML = `<div>Prestado a <b>${esc(editing.prestado_a)}</b>${editing.prestado_desde ? ' desde el ' + esc(editing.prestado_desde) : ''}.</div>` + (editor ? '<button type="button" class="btn mini" id="ret" style="justify-self:start">Marcar como devuelto</button>' : '');
+  } else if (editor){
+    box.innerHTML = '<label class="f">Prestar a<input id="loan-a" placeholder="Nombre"></label><button type="button" class="btn mini" id="lend" style="justify-self:start">Registrar préstamo</button>';
+  } else box.innerHTML = '<div class="note">Disponible en la biblioteca.</div>';
+}
+$('#loan').addEventListener('click', e => {
+  if (e.target.id === 'ret'){ editing.prestado_a = ''; editing.prestado_desde = ''; renderLoan(); }
+  if (e.target.id === 'lend'){ const a = $('#loan-a').value.trim(); if (a){ editing.prestado_a = a; editing.prestado_desde = new Date().toLocaleDateString('es-UY'); renderLoan(); } }
+});
+const closeMd = () => { $('#ov').hidden = true; editing = null; };
+$('#cancel').addEventListener('click', closeMd);
+$('#ov').addEventListener('click', e => { if (e.target.id === 'ov') closeMd(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#ov').hidden) closeMd(); });
+form.addEventListener('submit', e => {
+  e.preventDefault(); if (!editor) return;
+  const old = editing.id ? books.find(x => x.id === editing.id) : null;
+  const b = Object.assign({}, old || {id: newId(), creado: String(Date.now()), tapa: ''});
+  FIELDS.forEach(f => b[f] = form.elements[f].value.trim());
+  b.leido = form.elements.leido.checked; b.revisar = form.elements.revisar.checked;
+  b.prestado_a = editing.prestado_a; b.prestado_desde = editing.prestado_desde;
+  saveBook(b); closeMd(); toast('Guardado');
+});
+$('#del').addEventListener('click', () => {
+  const b = $('#del');
+  if (!b.dataset.armed){ b.dataset.armed = '1'; b.textContent = '¿Seguro? Tocá de nuevo'; return; }
+  deleteBook(editing.id); closeMd(); toast('Libro eliminado');
+});
+$('#add').addEventListener('click', () => openBook(null));
+
+/* ---------- búsqueda por ISBN ---------- */
+function isbn10to13(s){ const b = '978' + s.slice(0, 9); let t = 0; for (let i = 0; i < 12; i++) t += +b[i] * (i % 2 ? 3 : 1); return b + ((10 - t % 10) % 10); }
+function cleanIsbn(raw){
+  let s = String(raw).replace(/[^0-9Xx]/g, '').toUpperCase();
+  if (s.length === 10) s = isbn10to13(s);
+  return /^97[89]\d{10}$/.test(s) ? s : '';
+}
+async function lookup(isbn){
+  const r = {};
+  const fill = o => { for (const k in o) if (!r[k] && o[k]) r[k] = String(o[k]).trim(); };
+  const tasks = [
+    fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn).then(x => x.json()).then(j => {
+      const v = j.items && j.items[0] && j.items[0].volumeInfo; if (!v) return null;
+      return {titulo: [v.title, v.subtitle].filter(Boolean).join(': '), autor: (v.authors || []).join('; '), editorial: v.publisher, anio: (v.publishedDate || '').slice(0, 4),
+        paginas: v.pageCount || '', tapa: ((v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || '').replace(/^http:/, 'https:').replace('&edge=curl', '')};
+    }).catch(() => null),
+    fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`).then(x => x.json()).then(j => {
+      const d = j['ISBN:' + isbn]; if (!d) return null;
+      return {titulo: [d.title, d.subtitle].filter(Boolean).join(': '), autor: (d.authors || []).map(a => a.name).join('; '), editorial: (d.publishers || []).map(p => p.name).join('; '),
+        anio: ((d.publish_date || '').match(/\d{4}/) || [''])[0], paginas: d.number_of_pages || '', tapa: (d.cover && (d.cover.medium || d.cover.small)) || ''};
+    }).catch(() => null)
+  ];
+  const [g, o] = await Promise.all(tasks);
+  if (g) fill(g); if (o) fill(o);   // Google Books primero, Open Library completa lo que falte
+  return r;
+}
+
+/* ---------- escáner ---------- */
+let scanner = null, camOn = false, lastCode = '', lastAt = 0, inFlight = new Set();
+const session = [];
+let audio = null;
+function beep(ok){
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = ok ? 1250 : 380; g.gain.value = .12; o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + (ok ? .12 : .3));
+  } catch {}
+  try { navigator.vibrate && navigator.vibrate(ok ? 60 : [80, 60, 80]); } catch {}
+  const f = $('#flash'); f.className = 'flash ' + (ok ? 'ok' : 'dup'); setTimeout(() => f.className = 'flash', 450);
+}
+async function startCam(){
+  if (!window.Html5Qrcode){ toast('No se pudo cargar el lector de códigos. Revisá la conexión.'); return; }
+  try {
+    scanner = scanner || new Html5Qrcode('reader', {verbose: false, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A], experimentalFeatures: {useBarCodeDetectorIfSupported: true}});
+    await scanner.start({facingMode: 'environment'}, {fps: 12, qrbox: (w, h) => ({width: Math.floor(Math.min(w * .9, 380)), height: Math.floor(Math.min(h * .45, 170))}), aspectRatio: 1.333}, onCode, () => {});
+    camOn = true; $('#reader-off').hidden = true;
+  } catch (e) {
+    $('#reader-off').hidden = false;
+    toast('No se pudo abrir la cámara. Fijate que el navegador tenga permiso.');
+  }
+}
+async function stopCam(){ if (scanner && camOn){ try { await scanner.stop(); } catch {} camOn = false; $('#reader-off').hidden = false; } }
+$('#start').addEventListener('click', () => { beep(true); startCam(); });
+
+function onCode(text){
+  const isbn = cleanIsbn(text);
+  const now = Date.now();
+  if (text === lastCode && now - lastAt < 4000) return;
+  lastCode = text; lastAt = now;
+  if (!isbn){ beep(false); toast('Ese código no es un ISBN de libro.'); return; }
+  addIsbn(isbn);
+}
+$('#manual').addEventListener('submit', e => {
+  e.preventDefault(); const v = $('#isbn-in').value; const isbn = cleanIsbn(v);
+  if (!isbn){ toast('Ese ISBN no es válido.'); return; }
+  $('#isbn-in').value = ''; addIsbn(isbn);
+});
+async function addIsbn(isbn){
+  if (inFlight.has(isbn)) return;
+  const dup = books.find(b => b.isbn === isbn);
+  if (dup){ beep(false); showLast(dup, 'ya estaba'); return; }
+  inFlight.add(isbn); beep(true);
+  showLast({isbn, titulo: '', autor: ''}, 'buscando');
+  let d = {};
+  try { d = await lookup(isbn); } catch {}
+  const b = {id: newId(), isbn, titulo: d.titulo || '', autor: d.autor || '', editorial: d.editorial || '', anio: d.anio || '', paginas: d.paginas || '', tapa: d.tapa || '',
+    mueble: loc.mueble, estante: loc.estante, etiquetas: '', leido: false, prestado_a: '', prestado_desde: '', notas: '', revisar: !d.titulo || !d.autor, creado: String(Date.now())};
+  saveBook(b); inFlight.delete(isbn);
+  session.unshift(b.id); showLast(b, b.revisar ? 'sin datos' : 'nuevo'); renderSess();
+}
+function showLast(b, st){
+  const label = {buscando: 'Buscando datos…', 'ya estaba': 'Este libro ya estaba en la biblioteca', 'sin datos': 'Guardado, pero no encontré todos los datos: completalo después', nuevo: 'Guardado'}[st];
+  const where = [b.mueble, b.estante && 'estante ' + b.estante].filter(Boolean).join(' · ');
+  $('#last').innerHTML = `<div class="last">${cover(b, 'cv')}<div><div class="note">${esc(label)}</div>
+    <div class="ti">${esc(b.titulo || 'ISBN ' + b.isbn)}</div><div>${esc(b.autor || '')}</div>${st === 'ya estaba' && where ? `<div class="note">Está en: ${esc(where)}</div>` : ''}
+    ${b.id ? `<div class="acts"><button class="btn mini" data-act="edit" data-id="${esc(b.id)}">${st === 'sin datos' ? 'Completar ahora' : 'Ver / editar'}</button>${st !== 'ya estaba' ? `<button class="btn mini" data-act="undo" data-id="${esc(b.id)}">Deshacer</button>` : ''}</div>` : ''}</div></div>`;
+}
+function renderSess(){
+  const items = session.map(id => books.find(b => b.id === id)).filter(Boolean);
+  $('#sess-h').textContent = items.length ? `En esta sesión: ${items.length} libro(s)` : '';
+  $('#sess').innerHTML = items.slice(0, 30).map(b => `<li><span><b>${esc(b.titulo || 'ISBN ' + b.isbn)}</b>${b.autor ? ' — ' + esc(b.autor) : ''}</span>${b.revisar ? '<span class="chip warn">completar</span>' : ''}<button class="btn mini" data-act="edit" data-id="${esc(b.id)}">Editar</button></li>`).join('');
+}
+$('#v-escanear').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.dataset.act === 'edit') openBook(b.dataset.id);
+  if (b.dataset.act === 'undo'){ deleteBook(b.dataset.id); const i = session.indexOf(b.dataset.id); if (i >= 0) session.splice(i, 1); $('#last').innerHTML = ''; renderSess(); toast('Deshecho'); }
+});
+$('#lm').value = loc.mueble; $('#le').value = loc.estante;
+['lm','le'].forEach(id => $('#' + id).addEventListener('input', () => { loc.mueble = $('#lm').value.trim(); loc.estante = $('#le').value.trim(); LS.set('bib-loc', loc); }));
+
+/* ---------- ajustes ---------- */
+$('#api-in').value = API;
+$('#api-note').textContent = API ? 'Conectada.' : 'Todavía no hay planilla conectada.';
+$('#api-save').addEventListener('click', async () => {
+  const v = $('#api-in').value.trim();
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v)){ $('#api-note').textContent = 'La URL tiene que empezar con https://script.google.com/ y terminar en /exec.'; return; }
+  API = v; LS.set('bib-api', v); $('#api-note').textContent = 'Conectando…';
+  await load(); $('#api-note').textContent = 'Conectada.';
+});
+async function checkKey(k){
+  if (!API || !k) return false;
+  try { const j = await apiGet('check=' + encodeURIComponent(k)); return !!j.editor; } catch { return LS.get('bib-editor', false); }
+}
+$('#key-save').addEventListener('click', async () => {
+  const k = $('#key-in').value; $('#key-note').textContent = 'Comprobando…';
+  if (await checkKey(k)){ KEY = k; editor = true; LS.set('bib-key', k); LS.set('bib-editor', true); $('#key-in').value = ''; applyRole(); pumpW(); toast('Modo edición activado'); }
+  else $('#key-note').textContent = 'Clave incorrecta.';
+});
+$('#key-off').addEventListener('click', () => { KEY = ''; editor = false; LS.set('bib-key', ''); LS.set('bib-editor', false); applyRole(); });
+$('#fam').addEventListener('click', async () => {
+  const link = location.origin + location.pathname + (API_URL ? '' : '?api=' + encodeURIComponent(API));
+  $('#fam-note').textContent = link;
+  try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch {}
+});
+
+/* ---------- importar ---------- */
+function parseTable(txt){
+  const rows = []; let row = [], cell = '', inQ = false;
+  const sep = txt.split('\n')[0].includes('\t') ? '\t' : ',';
+  for (let i = 0; i < txt.length; i++){
+    const c = txt[i];
+    if (inQ){ if (c === '"'){ if (txt[i + 1] === '"'){ cell += '"'; i++; } else inQ = false; } else cell += c; }
+    else if (c === '"' && cell === '') inQ = true;
+    else if (c === sep){ row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r'){ if (c === '\r' && txt[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+$('#imp-go').addEventListener('click', () => {
+  const rows = parseTable($('#imp').value.replace(/^﻿/, ''));
+  if (rows.length < 2){ $('#imp-note').textContent = 'No encontré filas para importar.'; return; }
+  const head = rows.shift().map(h => norm(h).replace(/ /g, '_'));
+  const col = n => head.indexOf(n);
+  if (col('titulo') < 0){ $('#imp-note').textContent = 'La primera fila tiene que tener los títulos de columna (titulo, autor…).'; return; }
+  const nuevos = []; let rep = 0;
+  for (const r of rows){
+    const g = n => col(n) >= 0 ? (r[col(n)] || '').trim() : '';
+    const b = {id: newId(), isbn: cleanIsbn(g('isbn')) || g('isbn'), titulo: g('titulo'), autor: g('autor'), editorial: g('editorial'), anio: g('anio'), paginas: g('paginas'), tapa: '',
+      mueble: g('mueble'), estante: g('estante'), etiquetas: g('etiquetas'), leido: /^s/i.test(g('leido')), prestado_a: g('prestado_a'), prestado_desde: g('prestado_desde'), notas: g('notas'),
+      revisar: !g('titulo') || !g('autor'), creado: String(Date.now())};
+    const dup = books.concat(nuevos).find(x => (b.isbn && x.isbn === b.isbn) || (norm(x.titulo) === norm(b.titulo) && lastName(x.autor) === lastName(b.autor)));
+    if (dup){ rep++; continue; }
+    nuevos.push(b);
+  }
+  books = books.concat(nuevos); LS.set('bib-cache', books);
+  for (let i = 0; i < nuevos.length; i += 100) enqueue({accion: 'lote', libros: nuevos.slice(i, i + 100)});
+  $('#imp').value = ''; render();
+  $('#imp-note').textContent = `Importados ${nuevos.length} libros` + (rep ? `; ${rep} ya estaban y los salteé.` : '.');
+});
+
+/* ---------- arranque ---------- */
+(async () => {
+  if (API && KEY){ editor = LS.get('bib-editor', false); applyRole(); editor = await checkKey(KEY); LS.set('bib-editor', editor); }
+  applyRole();
+  if (!API) location.hash = '#ajustes';
+  await load();
+  if (pend.length && editor) pumpW();
+})();
+}
+</script>
+</body>
+</html>
