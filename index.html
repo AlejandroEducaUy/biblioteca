@@ -145,6 +145,13 @@ textarea{min-height:90px}
       <button data-mode="foto" aria-pressed="false">Foto de tapa (sin ISBN)</button>
     </div>
     <div id="p-codigo">
+      <div class="row" style="margin-top:12px">
+        <label class="btn pri" for="cod-cam" style="display:inline-flex;align-items:center">Sacar foto del código</label>
+        <span class="note" id="cod-st">Recomendado: más preciso que la cámara en vivo.</span>
+      </div>
+      <input type="file" id="cod-cam" accept="image/*" capture="environment" class="vh">
+      <div id="decoder" style="position:absolute;left:-9999px;top:0;width:320px;height:240px;overflow:hidden"></div>
+      <p class="note" style="margin:14px 0 0">O usá la cámara en vivo:</p>
       <div class="reader-wrap">
         <div id="reader"></div>
         <div class="reader-off" id="reader-off">
@@ -511,6 +518,49 @@ document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click'
   $('#p-codigo').hidden = foto; $('#p-foto').hidden = !foto; $('#manual').hidden = foto;
   if (foto) stopCam();
 }));
+
+/* ---------- foto del código de barras (se lee y se descarta) ---------- */
+const FORMATS = () => [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A];
+async function resample(src, max, rot){
+  const s = Math.min(1, max / Math.max(src.width, src.height));
+  const w = Math.round(src.width * s), h = Math.round(src.height * s);
+  const c = document.createElement('canvas');
+  if (rot){ c.width = h; c.height = w; } else { c.width = w; c.height = h; }
+  const x = c.getContext('2d');
+  if (rot){ x.translate(h / 2, w / 2); x.rotate(Math.PI / 2); x.drawImage(src, -w / 2, -h / 2, w, h); } else x.drawImage(src, 0, 0, w, h);
+  return c;
+}
+const canvasToFile = c => new Promise(r => c.toBlob(b => r(new File([b], 'cod.jpg', {type: 'image/jpeg'})), 'image/jpeg', .92));
+async function decodePhoto(file){
+  const bmp = await createImageBitmap(file, {imageOrientation: 'from-image'}).catch(() => createImageBitmap(file));
+  // 1) lector nativo del celular (Android/Chrome): rápido y muy bueno
+  if ('BarcodeDetector' in window){
+    try {
+      const det = new BarcodeDetector({formats: ['ean_13', 'ean_8', 'upc_a']});
+      for (const max of [2000, 1200]){
+        const r = await det.detect(await resample(bmp, max, false));
+        const hit = r.find(x => cleanIsbn(x.rawValue)) || r[0];
+        if (hit) return hit.rawValue;
+      }
+    } catch {}
+  }
+  // 2) lector por software (iPhone y otros), probando varios tamaños y la foto girada
+  if (!window.Html5Qrcode) return null;
+  const dec = new Html5Qrcode('decoder', {verbose: false, formatsToSupport: FORMATS()});
+  for (const [max, rot] of [[1600, false], [1000, false], [2400, false], [1600, true], [1000, true]]){
+    try { return await dec.scanFile(await canvasToFile(await resample(bmp, max, rot)), false); } catch {}
+  }
+  return null;
+}
+$('#cod-cam').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const st = $('#cod-st'); st.textContent = 'Leyendo el código…';
+  let code = null;
+  try { code = await decodePhoto(f); } catch {}
+  const isbn = code && cleanIsbn(code);
+  if (isbn){ st.textContent = 'Leído: ' + isbn; addIsbn(isbn); }
+  else { beep(false); st.textContent = code ? 'Ese código no es un ISBN de libro.' : 'No pude leer el código. Probá un poco más lejos (15–20 cm), con buena luz y sin reflejos, o escribí el ISBN abajo.'; }
+});
 
 /* ---------- foto de tapa (IA vía Apps Script) ---------- */
 async function toJpegB64(file){
